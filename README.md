@@ -2,6 +2,12 @@
 
 A complete, responsive demo storefront for Fahad Shop, built with React, TypeScript, Vite and React Router. The catalogue, cart, checkout, account and admin panel run entirely in the browser with local demo data, so the site can be previewed and handed over without a backend.
 
+> 📺 **Watch the demo walkthrough**
+
+<video src="demo-video/demo-video.mp4" controls width="100%" max-width="800" muted playsinline></video>
+
+Or [download the video](demo-video/demo-video.mp4).
+
 ## Quick start
 
 ```bash
