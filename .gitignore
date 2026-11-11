@@ -33,6 +33,16 @@ yarn-error.log*
 # TypeScript build info
 *.tsbuildinfo
 
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+
 # Coverage
 coverage/
 
