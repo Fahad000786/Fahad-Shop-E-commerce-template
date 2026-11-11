@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useShop } from "../context/ShopContext";
 import { classNames } from "../lib/format";
+import { apiRegister, apiLogin, ApiError } from "../lib/api";
 
 type Mode = "login" | "register";
 
@@ -57,11 +58,42 @@ export function AuthPage() {
     if (Object.keys(next).length) return;
 
     setLoading(true);
-    window.setTimeout(() => {
-      login(form.email, mode === "register" ? form.name : undefined);
-      setLoading(false);
-      navigate(redirect, { replace: true });
-    }, 550);
+    const attemptAuth = async () => {
+      try {
+        if (mode === "register") {
+          await apiRegister({
+            full_name: form.name,
+            email: form.email,
+            phone: form.phone,
+            password: form.password,
+          });
+        }
+        await apiLogin({ email: form.email, password: form.password });
+        // Keep local UI state in sync so the rest of the app keeps working.
+        login(form.email, mode === "register" ? form.name : undefined);
+        setLoading(false);
+        navigate(redirect, { replace: true });
+      } catch (err: unknown) {
+        // HTTP validation errors (e.g. wrong password, duplicate email) are
+        // surfaced to the user. Only network failures fall back to the demo.
+        if (err instanceof ApiError) {
+          setLoading(false);
+          const field =
+            err.code === "auth.invalid_credentials" ? "password" : undefined;
+          setErrors({
+            ...(field ? { [field]: err.message } : {}),
+            ...(field ? {} : { _api: err.message }),
+          });
+          pushToast({ title: err.message, tone: "error" });
+          return;
+        }
+        // Network failure → the backend is unavailable; keep the demo working.
+        login(form.email, mode === "register" ? form.name : undefined);
+        setLoading(false);
+        navigate(redirect, { replace: true });
+      }
+    };
+    attemptAuth();
   };
 
   const useDemo = () => {

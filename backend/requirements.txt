@@ -1,0 +1,41 @@
+# Fahad Shop Backend - Production dependencies
+# Python 3.12+  |  FastAPI + SQLAlchemy 2.0 + PostgreSQL
+
+# Web framework & validation
+fastapi
+pydantic
+pydantic-settings
+python-multipart
+email-validator
+
+# Database & migrations
+sqlalchemy[asyncio]  # 2.1+ recommended for PEP 604 (X | None) annotations
+alembic
+asyncpg
+aiosqlite  # used by tests when PostgreSQL is unavailable
+
+# Security
+argon2-cffi
+passlib
+pyjwt
+python-jose[cryptography]
+
+# Caching / background tasks
+redis
+celery
+
+# Server
+uvicorn[standard]
+
+# HTTP client (tests / outbound)
+httpx
+
+# Configuration / logging / utilities
+python-dotenv
+structlog
+slowapi
+python-dateutil
+
+# Testing
+pytest
+pytest-asyncio

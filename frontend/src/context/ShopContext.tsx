@@ -19,6 +19,7 @@ import type {
 import { getProduct, getVariant, products } from "../data/products";
 import { addDays } from "../lib/format";
 import { readStorage, writeStorage } from "../lib/storage";
+import { apiMe, signOut, isAuthenticated } from "../lib/api";
 
 const STORAGE = {
   cart: "fahad.cart.v1",
@@ -215,9 +216,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     const stored = readStorage<Order[] | null>(STORAGE.orders, null);
     return stored && stored.length ? stored : seedOrders();
   });
-  const [user, setUser] = useState<CustomerUser | null>(() =>
-    readStorage<CustomerUser | null>(STORAGE.user, null),
-  );
+  const [user, setUser] = useState<CustomerUser | null>(() => {
+    const stored = readStorage<CustomerUser | null>(STORAGE.user, null);
+    // Only hydrate a local user when a backend access token is present, so a
+    // demo sign-in does not survive a reload without a real session.
+    return isAuthenticated() && stored ? stored : null;
+  });
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(() =>
     readStorage<Coupon | null>(STORAGE.coupon, null),
   );
@@ -234,6 +238,39 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   useEffect(() => writeStorage(STORAGE.user, user), [user]);
   useEffect(() => writeStorage(STORAGE.recent, recentlyViewed), [recentlyViewed]);
   useEffect(() => writeStorage(STORAGE.coupon, appliedCoupon), [appliedCoupon]);
+
+  // Restore the user session from the backend on app load so a signed-in user
+  // survives a page refresh. Falls back to null (and clears stale tokens) when
+  // the session is expired or the backend is unreachable.
+  useEffect(() => {
+    let mounted = true;
+    const restoreSession = async () => {
+      if (!isAuthenticated()) {
+        if (mounted) setUser(null);
+        return;
+      }
+      try {
+        const me = await apiMe();
+        if (mounted) {
+          setUser({
+            name: me.full_name,
+            email: me.email,
+            phone: me.phone ?? undefined,
+            joined: me.created_at,
+          });
+        }
+      } catch {
+        if (mounted) {
+          signOut();
+          setUser(null);
+        }
+      }
+    };
+    restoreSession();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const cartLines = useMemo<CartLine[]>(
     () =>

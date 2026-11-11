@@ -1,0 +1,98 @@
+# Fahad Shop - Docker Compose
+# Run:  docker compose up --build
+# API:  http://localhost:8000/api/v1
+# Docs: http://localhost:8000/docs
+
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fahad_postgres
+    environment:
+      POSTGRES_USER: fahad
+      POSTGRES_PASSWORD: fahad_dev_password
+      POSTGRES_DB: fahad_shop
+    ports:
+      - "5432:5432"
+    volumes:
+      - fahad_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fahad -d fahad_shop"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: fahad_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - fahad_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: .
+    container_name: fahad_backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://fahad:fahad_dev_password@postgres:5432/fahad_shop
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173"]
+      - COOKIE_SECURE=false
+    volumes:
+      - ./app:/app/app
+    restart: unless-stopped
+
+  # Frontend (Vite dev server). The browser reaches it on http://localhost:5173
+  # and calls the backend directly at http://localhost:8000 (mapped below),
+  # so CORS above must allow http://localhost:5173.
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: fahad_frontend
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000/api/v1
+      - CHOKIDAR_USEPOLLING=true
+    restart: unless-stopped
+
+  worker:
+    build: .
+    container_name: fahad_worker
+    depends_on:
+      backend:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://fahad:fahad_dev_password@postgres:5432/fahad_shop
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+    command: celery -A app.celery_app worker --loglevel=info
+    restart: unless-stopped
+
+volumes:
+  fahad_postgres_data:
+  fahad_redis_data:
